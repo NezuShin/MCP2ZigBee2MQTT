@@ -37,7 +37,7 @@ This MCP server connects to your MQTT broker and automatically analyzes all ZigB
 
 ## Prerequisites
 
-- Node.js 20+ or Docker
+- Node.js 22.13+ or Docker
 - Running ZigBee2MQTT installation
 - MQTT Broker (e.g., Mosquitto)
 

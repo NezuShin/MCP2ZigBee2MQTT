@@ -1,11 +1,11 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { DatabaseDevice, DatabaseGroup, DeviceField, DeviceCapability, DeviceState } from './types.js';
 
 export class ZigbeeDatabase {
-  private db: Database.Database;
+  private db: DatabaseSync;
 
   constructor(dbPath: string) {
-    this.db = new Database(dbPath);
+    this.db = new DatabaseSync(dbPath);
     this.initSchema();
   }
 
@@ -115,12 +115,12 @@ export class ZigbeeDatabase {
     const stmt = this.db.prepare(`
       SELECT * FROM devices WHERE ieee_address = ? OR friendly_name = ?
     `);
-    return stmt.get(identifier, identifier) as DatabaseDevice | null;
+    return (stmt.get(identifier, identifier) as unknown as DatabaseDevice | undefined) ?? null;
   }
 
   getAllDevices(): DatabaseDevice[] {
     const stmt = this.db.prepare('SELECT * FROM devices ORDER BY friendly_name');
-    return stmt.all() as DatabaseDevice[];
+    return stmt.all() as unknown as DatabaseDevice[];
   }
 
   searchDevices(query: string): DatabaseDevice[] {
@@ -130,7 +130,7 @@ export class ZigbeeDatabase {
       ORDER BY friendly_name
     `);
     const searchPattern = `%${query}%`;
-    return stmt.all(searchPattern, searchPattern, searchPattern) as DatabaseDevice[];
+    return stmt.all(searchPattern, searchPattern, searchPattern) as unknown as DatabaseDevice[];
   }
 
   // Field operations
@@ -190,7 +190,7 @@ export class ZigbeeDatabase {
 
   getDeviceCapabilities(ieeeAddress: string): DeviceCapability[] {
     const stmt = this.db.prepare('SELECT * FROM device_capabilities WHERE ieee_address = ?');
-    return stmt.all(ieeeAddress) as DeviceCapability[];
+    return stmt.all(ieeeAddress) as unknown as DeviceCapability[];
   }
 
   findDevicesByCapability(capabilityType: string): DatabaseDevice[] {
@@ -200,7 +200,7 @@ export class ZigbeeDatabase {
       WHERE dc.capability_type = ?
       ORDER BY d.friendly_name
     `);
-    return stmt.all(capabilityType) as DatabaseDevice[];
+    return stmt.all(capabilityType) as unknown as DatabaseDevice[];
   }
 
   // State operations
@@ -218,7 +218,7 @@ export class ZigbeeDatabase {
 
   getDeviceState(ieeeAddress: string): Record<string, any> | null {
     const stmt = this.db.prepare('SELECT state_json FROM current_states WHERE ieee_address = ?');
-    const row = stmt.get(ieeeAddress) as { state_json: string } | undefined;
+    const row = stmt.get(ieeeAddress) as unknown as { state_json: string } | undefined;
     return row ? JSON.parse(row.state_json) : null;
   }
 
@@ -242,35 +242,39 @@ export class ZigbeeDatabase {
       WHERE created_at >= ?
       ORDER BY created_at DESC
     `);
-    return stmt.all(cutoffTime) as DatabaseDevice[];
+    return stmt.all(cutoffTime) as unknown as DatabaseDevice[];
   }
 
   // Group operations
   replaceGroups(groups: DatabaseGroup[]): void {
     const now = Date.now();
-    const replace = this.db.transaction((items: DatabaseGroup[]) => {
+    this.db.exec('BEGIN');
+    try {
       this.db.prepare('DELETE FROM groups').run();
       const stmt = this.db.prepare(`
         INSERT INTO groups (id, friendly_name, updated_at)
         VALUES (?, ?, ?)
       `);
-      for (const group of items) {
+      for (const group of groups) {
         stmt.run(group.id, group.friendly_name, now);
       }
-    });
-    replace(groups);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   getGroup(identifier: string | number): DatabaseGroup | null {
     const stmt = this.db.prepare(`
       SELECT * FROM groups WHERE id = ? OR friendly_name = ?
     `);
-    return stmt.get(identifier, String(identifier)) as DatabaseGroup | null;
+    return (stmt.get(identifier, String(identifier)) as unknown as DatabaseGroup | undefined) ?? null;
   }
 
   getAllGroups(): DatabaseGroup[] {
     const stmt = this.db.prepare('SELECT * FROM groups ORDER BY friendly_name');
-    return stmt.all() as DatabaseGroup[];
+    return stmt.all() as unknown as DatabaseGroup[];
   }
 
   // Utility
@@ -279,10 +283,10 @@ export class ZigbeeDatabase {
   }
 
   getStats(): { deviceCount: number; fieldCount: number; capabilityCount: number; groupCount: number } {
-    const deviceCount = this.db.prepare('SELECT COUNT(*) as count FROM devices').get() as { count: number };
-    const fieldCount = this.db.prepare('SELECT COUNT(*) as count FROM device_fields').get() as { count: number };
-    const capabilityCount = this.db.prepare('SELECT COUNT(*) as count FROM device_capabilities').get() as { count: number };
-    const groupCount = this.db.prepare('SELECT COUNT(*) as count FROM groups').get() as { count: number };
+    const deviceCount = this.db.prepare('SELECT COUNT(*) as count FROM devices').get() as unknown as { count: number };
+    const fieldCount = this.db.prepare('SELECT COUNT(*) as count FROM device_fields').get() as unknown as { count: number };
+    const capabilityCount = this.db.prepare('SELECT COUNT(*) as count FROM device_capabilities').get() as unknown as { count: number };
+    const groupCount = this.db.prepare('SELECT COUNT(*) as count FROM groups').get() as unknown as { count: number };
 
     return {
       deviceCount: deviceCount.count,

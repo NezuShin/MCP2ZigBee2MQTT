@@ -215,7 +215,8 @@ docker ps | grep zigbee
 ### Show Statistics
 ```bash
 docker exec zigbee2mqtt-mcp node -e "
-const db = require('better-sqlite3')('/data/zigbee2mqtt.db');
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync('/data/zigbee2mqtt.db');
 const stats = db.prepare('SELECT COUNT(*) as count FROM devices').get();
 console.log('Devices:', stats.count);
 db.close();
