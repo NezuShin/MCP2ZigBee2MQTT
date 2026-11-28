@@ -20,8 +20,9 @@ const config: MqttConfig = {
 };
 
 const dbPath = process.env.DB_PATH || './zigbee2mqtt.db';
-const transportMode = process.env.TRANSPORT_MODE || 'stdio'; // 'stdio' or 'http'
-const httpPort = parseInt(process.env.HTTP_PORT || '3235');
+const transportMode = (process.env.TRANSPORT_MODE || 'stdio').trim().toLowerCase(); // 'stdio' or 'http'
+const httpHost = (process.env.HTTP_HOST || '0.0.0.0').trim();
+const httpPort = parseInt(process.env.HTTP_PORT || '3235', 10);
 const apiKey = process.env.API_KEY || undefined;
 
 async function startStdioMode(db: ZigbeeDatabase, mqtt: MqttListener) {
@@ -178,17 +179,18 @@ async function startHttpMode(db: ZigbeeDatabase, mqtt: MqttListener) {
     }
   });
 
-  await new Promise<void>((resolve) => {
-    app.listen(httpPort, () => {
-      logger.startup(`✓ HTTP Server listening on port ${httpPort}`);
-      logger.info(`  - Health: http://localhost:${httpPort}/health`);
-      logger.info(`  - MCP (Streamable HTTP): http://localhost:${httpPort}/mcp`);
-      logger.info(`  - MCP SSE (legacy): http://localhost:${httpPort}/sse`);
+  await new Promise<void>((resolve, reject) => {
+    const server = app.listen(httpPort, httpHost, () => {
+      logger.startup(`✓ HTTP Server listening on ${httpHost}:${httpPort}`);
+      logger.info(`  - Health: http://${httpHost}:${httpPort}/health`);
+      logger.info(`  - MCP (Streamable HTTP): http://${httpHost}:${httpPort}/mcp`);
+      logger.info(`  - MCP SSE (legacy): http://${httpHost}:${httpPort}/sse`);
       if (apiKey) {
         logger.info(`  - API Key authentication enabled`);
       }
       resolve();
     });
+    server.on('error', reject);
   });
 }
 

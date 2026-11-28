@@ -13,6 +13,7 @@ services:
       - DB_PATH=/data/zigbee2mqtt.db
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - TRANSPORT_MODE=http
+      - HTTP_HOST=${HTTP_HOST:-0.0.0.0}
       - HTTP_PORT=${HTTP_PORT:-3235}
       - API_KEY=${API_KEY:-}
     ports:
